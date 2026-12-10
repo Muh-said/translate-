@@ -4,7 +4,7 @@ from telegram.ext import ContextTypes
 import os
 
 from keyboards import TIL_TUGMALARI, til_tanlash_keyboard, til_tanlash_matni
-from services import kiril_lotin, translate_text
+from services import TranslationUnavailable, kiril_lotin, translate_text
 from voice import text_to_voice
 
 
@@ -50,7 +50,13 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         result = kiril_lotin(text)
         voice_lang = "ru"
     else:
-        result = translate_text(text, lang)
+        try:
+            result = await translate_text(text, lang)
+        except TranslationUnavailable:
+            await update.message.reply_text(
+                "Tarjima xizmati hozir band. Iltimos, birozdan keyin qayta yuboring."
+            )
+            return
         voice_lang = "ru" if lang == "uz" else lang
 
     await update.message.reply_text(result)

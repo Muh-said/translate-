@@ -1,7 +1,18 @@
 # services.py
 # -*- coding: utf-8 -*-
 
+import asyncio
+import logging
 import re
+from functools import lru_cache
+
+from deep_translator import GoogleTranslator
+from deep_translator.exceptions import TooManyRequests
+
+log = logging.getLogger(__name__)
+_TRANSLATION_LOCK = asyncio.Lock()
+_MIN_REQUEST_INTERVAL = 1.0
+_last_translation_request = 0.0
 
 # ======================
 # 1. DICTIONARYLAR
@@ -91,17 +102,47 @@ def kiril_lotin(text: str) -> str:
     return latin_to_cyrillic(text)
 
 
-def translate_text(text: str, lang: str) -> str:
-    """
-    Matnni berilgan tilga tarjima qiladi. lang: en, ru, uz
-    """
+class TranslationUnavailable(Exception):
+    """Raised when the translation provider cannot serve a request."""
+
+
+@lru_cache(maxsize=512)
+def _translate_cached(text: str, target: str) -> str:
+    translator = GoogleTranslator(source="auto", target=target)
+    return translator.translate(text)
+
+
+async def translate_text(text: str, lang: str) -> str:
+    """Translate with a global request limit, cache, and bounded rate-limit retries."""
+    global _last_translation_request
+
     if not text or not text.strip():
         return ""
-    try:
-        from deep_translator import GoogleTranslator
-        lang_map = {"en": "en", "ru": "ru", "uz": "uz"}
-        target = lang_map.get(lang, "en")
-        translator = GoogleTranslator(source="auto", target=target)
-        return translator.translate(text)
-    except Exception as e:
-        return f"[Tarjima xato: {e}]\n{text}"
+
+    target = lang if lang in {"en", "ru", "uz"} else "en"
+    loop = asyncio.get_running_loop()
+
+    async with _TRANSLATION_LOCK:
+        for attempt in range(3):
+            wait = _MIN_REQUEST_INTERVAL - (loop.time() - _last_translation_request)
+            if wait > 0:
+                await asyncio.sleep(wait)
+
+            _last_translation_request = loop.time()
+            try:
+                result = await asyncio.to_thread(_translate_cached, text.strip(), target)
+                if not result:
+                    raise TranslationUnavailable("Empty response from translation provider")
+                return result
+            except TooManyRequests as exc:
+                if attempt == 2:
+                    log.warning("Google Translate rate limit persisted after retries")
+                    raise TranslationUnavailable from exc
+                await asyncio.sleep(2 ** (attempt + 1))
+            except TranslationUnavailable:
+                raise
+            except Exception as exc:
+                log.warning("Translation provider request failed: %s", type(exc).__name__)
+                raise TranslationUnavailable from exc
+
+    raise TranslationUnavailable
