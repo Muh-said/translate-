@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
-# Hech qanday link yoki inline tugma yo'q — faqat matn orqali til tanlash
+# Til tanlash tugmalari pastki keyboard'da doim ko'rinib turadi.
 
-# Foydalanuvchi shu so'zlarni yozadi (katta/kichik harf farqi yo'q)
+from telegram import KeyboardButton, ReplyKeyboardMarkup
+
 TIL_TUGMALARI = {
+    "🇬🇧 inglizcha": "en",
+    "🇷🇺 ruscha": "ru",
+    "🇺🇿 o'zbekcha": "uz",
+    "🔤 kiril ↔ lotin": "translit",
     "eng": "en",
     "en": "en",
     "1": "en",
@@ -20,11 +25,24 @@ TIL_TUGMALARI = {
 
 
 def til_tanlash_matni():
-    """Til tanlash bo'yicha oddiy yo'riqnoma — tugma yo'q, faqat yozish."""
-    return (
-        "Tilni tanlang (quyidagilardan birini yozing):\n\n"
-        "• ENG yoki 1 — Inglizcha\n"
-        "• RUS yoki 2 — Ruscha\n"
-        "• UZ yoki 3 — O'zbekcha\n"
-        "• LOTIN yoki 4 — Kiril ↔ Lotin"
+    """Til tanlash uchun tugmalarni qisqa tushuntiradi."""
+    return "Salom! Tarjimon bot.\n\nTilni quyidagi tugmalardan tanlang:"
+
+
+def til_tanlash_keyboard() -> ReplyKeyboardMarkup:
+    """Persistent til tanlash keyboard'i."""
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton("🇬🇧 Inglizcha"),
+                KeyboardButton("🇷🇺 Ruscha"),
+            ],
+            [
+                KeyboardButton("🇺🇿 O'zbekcha"),
+                KeyboardButton("🔤 Kiril ↔ Lotin"),
+            ],
+        ],
+        resize_keyboard=True,
+        one_time_keyboard=False,
+        is_persistent=True,
     )

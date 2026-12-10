@@ -3,7 +3,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 import os
 
-from keyboards import til_tanlash_matni, TIL_TUGMALARI
+from keyboards import TIL_TUGMALARI, til_tanlash_keyboard, til_tanlash_matni
 from services import kiril_lotin, translate_text
 from voice import text_to_voice
 
@@ -11,7 +11,8 @@ from voice import text_to_voice
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["lang"] = None
     await update.message.reply_text(
-        "Salom! Tarjimon bot.\n\n" + til_tanlash_matni()
+        til_tanlash_matni(),
+        reply_markup=til_tanlash_keyboard(),
     )
 
 
@@ -19,13 +20,14 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (update.message.text or "").strip()
     text_lower = text.lower()
 
-    # Til tanlash — faqat matn (ENG, RUS, 1, 2, ...), hech qanday link/tugma yo'q
+    # Til tugmasi bosilganda uning matni oddiy Telegram xabari sifatida keladi.
     if text_lower in TIL_TUGMALARI:
         lang = TIL_TUGMALARI[text_lower]
         context.user_data["lang"] = lang
         til_nomi = {"en": "Ingliz", "ru": "Rus", "uz": "O'zbek", "translit": "Kiril ↔ Lotin"}.get(lang, lang)
         await update.message.reply_text(
-            f"✅ Tanlandi: {til_nomi}\n\nEndi tarjima qilmoqchi bo'lgan matnni yuboring."
+            f"✅ Tanlandi: {til_nomi}\n\nEndi tarjima qilmoqchi bo'lgan matnni yuboring.",
+            reply_markup=til_tanlash_keyboard(),
         )
         return
 
@@ -33,7 +35,8 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lang = context.user_data.get("lang")
     if not lang:
         await update.message.reply_text(
-            "Iltimos, avval tilni tanlang.\n\n" + til_tanlash_matni()
+            til_tanlash_matni(),
+            reply_markup=til_tanlash_keyboard(),
         )
         return
 
